@@ -6,7 +6,6 @@ from smolsaml.consts import SAML_SUCCESS_STATUS
 from smolsaml.models.idp_configuration import IDPConfiguration
 from smolsaml.models.saml_response import SAMLResponse
 from smolsaml.models.sp_configuration import SPConfiguration
-from smolsaml.xmlsec.verify import verify_xml_signature
 
 
 def get_saml_response_validation_errors(
@@ -14,7 +13,6 @@ def get_saml_response_validation_errors(
     idp_configuration: IDPConfiguration,
     sp_configuration: SPConfiguration,
     saml_response: SAMLResponse,
-    xml: bytes,
     request_id: str | None,
 ) -> Iterable[Exception]:
     if saml_response.status != SAML_SUCCESS_STATUS:
@@ -35,12 +33,3 @@ def get_saml_response_validation_errors(
             f"does not match request ID {request_id!r}"
         )
     # TODO: verify datetimes
-    try:
-        verify_xml_signature(
-            xml,
-            trusted_signing_certificates=list(
-                idp_configuration.get_signing_certificates()
-            ),
-        )
-    except Exception as e:
-        yield e
