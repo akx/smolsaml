@@ -27,6 +27,17 @@ class SAMLResponse:
 
     @classmethod
     def from_xml(cls, xml: str | bytes) -> SAMLResponse:
+        """
+        Parse a SAML response from XML.
+
+        !!! WARNING !!!
+        This does NOT verify the signature of the response, nor validate it
+        in any other way (issuer, destination, request ID, ...).
+        The result is entirely untrusted, attacker-controllable data.
+
+        To process a SAML response received from an IdP,
+        use `smolsaml.login.process_saml_response` instead.
+        """
         data = parse_to_dict(xml)
         response = data.pop("samlp:Response")
         assert not data  # no other elements

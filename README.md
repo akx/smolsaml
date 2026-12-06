@@ -33,13 +33,6 @@ The package is available on PyPI.
 pip install smolsaml
 ```
 
-In addition, you will need the [`xmlsec`](https://www.aleksey.com/xmlsec/xmlsec-man.html) (aka `xmlsec1`) utility,
-as to avoid a dependency on `lxml` and `python-xmlsec` (which can be a pain to install and may conflict with
-one another due to `libxml` version requirements).
-
-- On Debian/Ubuntu, this can be installed with `apt install xmlsec1`.
-- On macOS, this can be installed with `brew install libxmlsec1`.
-
 ## Usage
 
 We'll go ahead and assume you've chosen to use some sort of web framework (the library doesn't care).

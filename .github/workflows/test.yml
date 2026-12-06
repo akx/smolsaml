@@ -18,6 +18,5 @@ jobs:
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           python-version: ${{ matrix.python-version }}
-      - run: sudo apt-get install -qy xmlsec1
       - run: uv run pytest --cov-report=term-missing --cov-report=xml --cov-config=pyproject.toml --cov=smolsaml --cov=tests
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

@@ -4,7 +4,10 @@ import datetime
 from xml.etree.ElementTree import Element
 
 from smolsaml.consts import SAML_BINDING_POST, SAML_BINDING_REDIRECT, SAML_CM_BEARER
-from smolsaml.exceptions import SAMLResponseVerificationFailed
+from smolsaml.exceptions import (
+    SAMLResponseValidationFailed,
+    SAMLSignatureVerificationFailed,
+)
 from smolsaml.models.authn_request_configuration import AuthnRequestConfiguration
 from smolsaml.models.http import Redirect
 from smolsaml.models.idp_configuration import IDPConfiguration
@@ -14,6 +17,7 @@ from smolsaml.response_validation import get_saml_response_validation_errors
 from smolsaml.utils.data import compact_dict
 from smolsaml.utils.saml import saml_serialize, saml_unserialize, to_saml_timestamp
 from smolsaml.utils.xml import NSElement
+from smolsaml.verified_response import get_verified_saml_response
 
 
 def get_login_query_parameters(
@@ -62,25 +66,48 @@ def process_saml_response(
     sp_configuration: SPConfiguration,
     saml_response: str,
     request_id: str | None = None,
+    now: datetime.datetime | None = None,
 ) -> SAMLResponse:
+    """
+    Verify and validate a SAML response (the `SAMLResponse` POST parameter).
+
+    `now` can be passed to override the current time (e.g. for testing);
+    a naive datetime is assumed to be in UTC.
+    """
+    now = _to_naive_utc(now or datetime.datetime.now(datetime.timezone.utc))
     xml = saml_unserialize(saml_response)
-    parsed_saml_response = SAMLResponse.from_xml(xml)
+    try:
+        parsed_saml_response = get_verified_saml_response(
+            xml,
+            trusted_signing_certificates=idp_configuration.get_signing_certificates(),
+        )
+    except Exception as e:
+        raise SAMLSignatureVerificationFailed(
+            "SAML response signature verification failed",
+            errors=[e],
+        ) from e
     errors = list(
         get_saml_response_validation_errors(
             idp_configuration=idp_configuration,
             sp_configuration=sp_configuration,
-            xml=xml,
             saml_response=parsed_saml_response,
             request_id=request_id,
+            now=now,
         )
     )
     if errors:
-        raise SAMLResponseVerificationFailed(
-            f"SAML response verification failed with {len(errors)} errors",
+        raise SAMLResponseValidationFailed(
+            f"SAML response validation failed with {len(errors)} errors",
             saml_response=parsed_saml_response,
             errors=errors,
         )
     return parsed_saml_response
+
+
+def _to_naive_utc(dt: datetime.datetime) -> datetime.datetime:
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+    return dt
 
 
 def build_authn_request_xml(
