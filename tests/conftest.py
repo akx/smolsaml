@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import datetime
 import pathlib
 
 import pytest
 
 from smolsaml.models.idp_configuration import IDPConfiguration
+from smolsaml.models.saml_response import SAMLResponse
 from smolsaml.models.sp_configuration import SPConfiguration
+from smolsaml.utils.saml import saml_unserialize
 
 fixtures_path = pathlib.Path(__file__).parent / "fixtures"
 
@@ -51,3 +54,11 @@ def example_sp_configuration() -> SPConfiguration:
         entity_id="http://127.0.0.1:5000/",
         acs_url="http://127.0.0.1:5000/acs",
     )
+
+
+def get_issue_instant(saml_response: str) -> datetime.datetime:
+    """
+    Get the (unverified) issue instant of a serialized SAML response,
+    so fixture responses can be validated "as of" when they were issued.
+    """
+    return SAMLResponse.from_xml(saml_unserialize(saml_response)).issue_instant

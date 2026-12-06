@@ -11,7 +11,7 @@ from smolsaml.exceptions import (
 from smolsaml.login import process_saml_response
 from smolsaml.models.idp_configuration import IDPConfiguration
 from smolsaml.models.sp_configuration import SPConfiguration
-from tests.conftest import metadata_response_fixture_pairs
+from tests.conftest import get_issue_instant, metadata_response_fixture_pairs
 
 
 @pytest.mark.parametrize(
@@ -35,10 +35,12 @@ def test_verify_login_response(
             example_sp_configuration.acs_url.replace("http", "https"),
         )
 
+    saml_response = response_path.read_text()
     assert process_saml_response(
         idp_configuration=idp_configuration,
         sp_configuration=example_sp_configuration,
-        saml_response=response_path.read_text(),
+        saml_response=saml_response,
+        now=get_issue_instant(saml_response),
     )
 
 
@@ -51,6 +53,7 @@ def test_keycloak_login_response(
         idp_configuration=keycloak_idp_configuration,
         sp_configuration=example_sp_configuration,
         saml_response=keycloak_saml_response,
+        now=get_issue_instant(keycloak_saml_response),
     )
     assert resp.assertion
     assert (
@@ -110,7 +113,9 @@ def test_keycloak_login_response_invalid(
             sp_configuration=example_sp_configuration,
             saml_response=keycloak_saml_response,
             request_id="not-the-right-request-id",
+            now=get_issue_instant(keycloak_saml_response),
         )
+    assert len(ei.value.errors) == 1
     # Validation failures carry the (signature-verified) response...
     assert ei.value.saml_response.id == "ID_77b6b2d2-14b6-472a-9689-48e73bfe4936"
     # ... and are still catchable via the common base class.
