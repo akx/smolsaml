@@ -85,7 +85,7 @@ def test_timezone_aware_now(
     helsinki = datetime.timezone(datetime.timedelta(hours=2))
     now = (
         get_issue_instant(keycloak_saml_response)
-        .replace(tzinfo=datetime.timezone.utc)
+        .replace(tzinfo=datetime.UTC)
         .astimezone(helsinki)
     )
     assert process_saml_response(

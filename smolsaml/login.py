@@ -74,7 +74,7 @@ def process_saml_response(
     `now` can be passed to override the current time (e.g. for testing);
     a naive datetime is assumed to be in UTC.
     """
-    now = _to_naive_utc(now or datetime.datetime.now(datetime.timezone.utc))
+    now = _to_naive_utc(now or datetime.datetime.now(datetime.UTC))
     xml = saml_unserialize(saml_response)
     try:
         parsed_saml_response = get_verified_saml_response(
@@ -106,7 +106,7 @@ def process_saml_response(
 
 def _to_naive_utc(dt: datetime.datetime) -> datetime.datetime:
     if dt.tzinfo is not None:
-        dt = dt.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+        dt = dt.astimezone(datetime.UTC).replace(tzinfo=None)
     return dt
 
 
