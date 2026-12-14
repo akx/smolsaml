@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import pathlib
+import time
 
 import pytest
 
@@ -54,6 +55,20 @@ def example_sp_configuration() -> SPConfiguration:
         entity_id="http://127.0.0.1:5000/",
         acs_url="http://127.0.0.1:5000/acs",
     )
+
+
+@pytest.fixture()
+def non_utc_local_timezone(monkeypatch):
+    """
+    Run the test with a local timezone that is never UTC.
+    """
+    if not hasattr(time, "tzset"):
+        pytest.skip("time.tzset() is not available on this platform")
+    monkeypatch.setenv("TZ", "Europe/Helsinki")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
 
 
 def get_issue_instant(saml_response: str) -> datetime.datetime:

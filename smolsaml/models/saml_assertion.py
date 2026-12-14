@@ -7,6 +7,7 @@ from collections import defaultdict
 from typing import Any
 
 from smolsaml.models.saml_attribute import SAMLAttribute
+from smolsaml.models.saml_name_id import SAMLNameID
 from smolsaml.models.saml_subject import SAMLSubject
 from smolsaml.models.utils import listify
 from smolsaml.utils.saml import from_saml_timestamp
@@ -16,7 +17,7 @@ from smolsaml.utils.saml import from_saml_timestamp
 class SAMLAssertion:
     id: str
     issue_instant: datetime.datetime
-    issuer: str
+    issuer: SAMLNameID
     attributes: list[SAMLAttribute]
     subject: SAMLSubject | None
     raw_authn_statement: dict[str, Any]  # TODO: Parsing?
@@ -29,7 +30,7 @@ class SAMLAssertion:
         assert assertion_dict.pop("@Version") == "2.0"
         id = assertion_dict.pop("@ID")
         issue_instant = from_saml_timestamp(assertion_dict.pop("@IssueInstant"))
-        issuer = assertion_dict.pop("saml:Issuer")
+        issuer = SAMLNameID.from_xml_value(assertion_dict.pop("saml:Issuer"))
         attributes = [
             SAMLAttribute.from_xml_value(xd)
             for xd in listify(

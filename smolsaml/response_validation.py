@@ -45,41 +45,119 @@ def get_saml_response_validation_errors(
         )
     if saml_response.assertion:
         yield from get_saml_assertion_validation_errors(
+            idp_configuration=idp_configuration,
             sp_configuration=sp_configuration,
             assertion=saml_response.assertion,
+            request_id=request_id,
             now=now,
         )
 
 
 def get_saml_assertion_validation_errors(
     *,
+    idp_configuration: IDPConfiguration,
     sp_configuration: SPConfiguration,
     assertion: SAMLAssertion,
+    request_id: str | None,
     now: datetime.datetime,
 ) -> Iterable[Exception]:
+    """
+    Validate a (signature-verified) SAML assertion.
+
+    An IdP may sign only the assertion, and not the response enveloping it.
+    In that case nothing on the response itself can be trusted,
+    so everything that ties the assertion to this IdP,
+    this SP and this request (issuer, recipient, InResponseTo) is checked on the assertion as well.
+    """
+    yield from _get_issuer_errors(assertion, idp_configuration.entity_id)
     conditions = assertion.raw_conditions or {}
     yield from _get_audience_errors(conditions, sp_configuration.entity_id)
+    yield from _get_time_window_errors(
+        "Conditions",
+        conditions,
+        now=now,
+        skew=sp_configuration.allowed_clock_skew,
+    )
 
-    # Time validity is checked on the assertion's Conditions,
-    # and on the SubjectConfirmationData of any bearer subject confirmations.
-    windows = [("Conditions", conditions)]
+    # "The assertion MUST contain at least one <SubjectConfirmation> element with a
+    #  Method of urn:oasis:names:tc:SAML:2.0:cm:bearer" (SAML 2.0 Profiles, 4.1.4.2),
+    # and "if more than one subject confirmation is provided, then satisfying any one
+    # of them is sufficient to confirm the subject" (SAML 2.0 Core, 2.4.1).
+    # One and the same confirmation must pass all of the checks, though.
+    confirmations = [
+        (
+            scd,
+            list(
+                _get_subject_confirmation_data_errors(
+                    scd,
+                    acs_url=sp_configuration.acs_url,
+                    request_id=request_id,
+                    now=now,
+                    skew=sp_configuration.allowed_clock_skew,
+                )
+            ),
+        )
+        for scd in _get_bearer_subject_confirmation_datas(assertion)
+    ]
+    satisfied = [scd for scd, errors in confirmations if not errors]
+    if not confirmations:
+        yield ValueError("Assertion has no bearer SubjectConfirmation")
+    elif not satisfied:
+        for _, errors in confirmations:
+            yield from errors
+
+    # Refuse assertions that would be valid forever.
+    expiring = [conditions, *(satisfied or [scd for scd, _ in confirmations])]
+    if not any("@NotOnOrAfter" in element for element in expiring):
+        yield ValueError("Assertion has no expiry (NotOnOrAfter)")
+
+
+def _get_issuer_errors(assertion: SAMLAssertion, entity_id: str) -> Iterable[Exception]:
+    if assertion.issuer.value != entity_id:
+        yield ValueError(
+            f"Assertion issuer {assertion.issuer.value!r} "
+            f"does not match IDP entity ID {entity_id!r}"
+        )
+
+
+def _get_bearer_subject_confirmation_datas(
+    assertion: SAMLAssertion,
+) -> Iterable[dict[str, Any]]:
     raw_subject_confirmations = (
         assertion.subject.raw_subject_confirmation if assertion.subject else None
     )
     for sc in listify(raw_subject_confirmations or []):
         if isinstance(sc, dict) and sc.get("@Method") == SAML_CM_BEARER:
-            scd = tagify_bare_text(sc.get("saml:SubjectConfirmationData") or {})
-            windows.append(("SubjectConfirmationData", scd))
-    for name, element in windows:
-        yield from _get_time_window_errors(
-            name,
-            element,
-            now=now,
-            skew=sp_configuration.allowed_clock_skew,
+            yield tagify_bare_text(sc.get("saml:SubjectConfirmationData") or {})
+
+
+def _get_subject_confirmation_data_errors(
+    scd: dict[str, Any],
+    *,
+    acs_url: str,
+    request_id: str | None,
+    now: datetime.datetime,
+    skew: datetime.timedelta,
+) -> Iterable[Exception]:
+    # A bearer confirmation's <SubjectConfirmationData> has "a Recipient attribute
+    # containing the service provider's assertion consumer service URL" and,
+    # for a solicited response, an InResponseTo attribute, along with its own
+    # validity period. (SAML 2.0 Profiles, 4.1.4.2)
+    recipient = scd.get("@Recipient")
+    if recipient != acs_url:
+        yield ValueError(
+            f"SubjectConfirmationData recipient {recipient!r} "
+            f"does not match ACS URL {acs_url!r}"
         )
-    # Refuse assertions that would be valid forever.
-    if not any("@NotOnOrAfter" in element for _, element in windows):
-        yield ValueError("Assertion has no expiry (NotOnOrAfter)")
+    in_response_to = scd.get("@InResponseTo")
+    if request_id and in_response_to != request_id:
+        yield ValueError(
+            f"SubjectConfirmationData InResponseTo {in_response_to!r} "
+            f"does not match request ID {request_id!r}"
+        )
+    yield from _get_time_window_errors(
+        "SubjectConfirmationData", scd, now=now, skew=skew
+    )
 
 
 def _get_audience_errors(conditions: dict[str, Any], entity_id: str):

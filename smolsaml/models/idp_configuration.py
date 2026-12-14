@@ -67,13 +67,18 @@ class IDPConfiguration:
 
     def get_signing_certificates(self) -> Iterable[bytes]:
         for key_descriptor in self.key_descriptors:
-            if key_descriptor["@use"] == "signing":
+            if _is_signing_key_descriptor(key_descriptor):
                 yield base64.b64decode(
                     key_descriptor["ds:KeyInfo"]["ds:X509Data"]["ds:X509Certificate"]
                 )
 
-    def replace_signing_key_descriptors(self, certificate_datas: Iterable[str]):
-        key_descriptors = [kd for kd in self.key_descriptors if kd["@use"] != "signing"]
+    def replace_signing_key_descriptors(self, certificate_datas: Iterable[str]) -> None:
+        key_descriptors = []
+        for key_descriptor in self.key_descriptors:
+            if "@use" not in key_descriptor:  # Dual-use keys only for encryption.
+                key_descriptor = {**key_descriptor, "@use": "encryption"}
+            if not _is_signing_key_descriptor(key_descriptor):
+                key_descriptors.append(key_descriptor)
         for certificate_data in certificate_datas:
             key_descriptors.append(
                 {
@@ -85,3 +90,10 @@ class IDPConfiguration:
                     },
                 }
             )
+        self.key_descriptors = key_descriptors
+
+
+def _is_signing_key_descriptor(key_descriptor: dict) -> bool:
+    # "The optional use attribute specifies the purpose of the key being described.
+    #  [...] If omitted, the key is assumed to be used for both signing and encryption."
+    return key_descriptor.get("@use", "signing") == "signing"

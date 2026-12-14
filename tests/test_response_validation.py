@@ -3,8 +3,12 @@ import dataclasses
 import datetime
 
 import pytest
+from cryptography import x509
 
-from smolsaml.exceptions import SAMLResponseValidationFailed
+from smolsaml.exceptions import (
+    SAMLResponseValidationFailed,
+    SAMLSignatureVerificationFailed,
+)
 from smolsaml.login import process_saml_response
 from smolsaml.models.idp_configuration import IDPConfiguration
 from smolsaml.models.saml_response import SAMLResponse
@@ -75,6 +79,23 @@ def test_time_validity_clock_skew(
         saml_response=keycloak_saml_response,
         now=now,
     )
+
+
+def test_signing_certificate_validity_period(
+    example_sp_configuration: SPConfiguration,
+    keycloak_idp_configuration: IDPConfiguration,
+    keycloak_saml_response: str,
+):
+    (der,) = keycloak_idp_configuration.get_signing_certificates()
+    certificate = x509.load_der_x509_certificate(der)
+    # The response is long expired by then too, but we don't get that far.
+    with pytest.raises(SAMLSignatureVerificationFailed, match="has expired"):
+        process_saml_response(
+            idp_configuration=keycloak_idp_configuration,
+            sp_configuration=example_sp_configuration,
+            saml_response=keycloak_saml_response,
+            now=certificate.not_valid_after_utc + MINUTE,
+        )
 
 
 def test_timezone_aware_now(
@@ -148,12 +169,23 @@ def _drop_conditions_expiry(assertion):
     del assertion.raw_conditions["@NotOnOrAfter"]
 
 
+def _only_expire_for_someone_else(assertion):
+    # The only expiry there is is on a subject confirmation that isn't for us.
+    del assertion.raw_conditions["@NotOnOrAfter"]
+    ours = assertion.subject.raw_subject_confirmation
+    for_someone_else = copy.deepcopy(ours)
+    for_someone_else["saml:SubjectConfirmationData"]["@Recipient"] = "https://other/"
+    del ours["saml:SubjectConfirmationData"]["@NotOnOrAfter"]
+    assertion.subject.raw_subject_confirmation = [ours, for_someone_else]
+
+
 @pytest.mark.parametrize(
     "mangler,expected_error",
     [
         (_drop_audience_restriction, "no AudienceRestriction"),
         (_drop_expiries, "no expiry"),
         (_drop_conditions_expiry, None),  # SubjectConfirmationData expiry suffices
+        (_only_expire_for_someone_else, "no expiry"),
     ],
 )
 def test_assertion_validation(
