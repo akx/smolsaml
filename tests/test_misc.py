@@ -1,6 +1,7 @@
 import pytest
 
-from smolsaml.consts import SAML_NS_ASSERTION, SAML_NS_PROTOCOL
+from smolsaml.consts import SAML_NS_ASSERTION, SAML_NS_PROTOCOL, XML_NAMESPACES
+from smolsaml.models.saml_attribute import SAMLAttribute
 from smolsaml.models.saml_name_id import SAMLNameID
 from smolsaml.models.saml_response import SAMLResponse
 from smolsaml.models.saml_status import SAMLStatus
@@ -77,6 +78,30 @@ def test_status_message_edge_cases() -> None:
 def test_status_without_code_raises() -> None:
     with pytest.raises(ValueError, match="no StatusCode"):
         SAMLStatus.from_xml_value({"samlp:StatusMessage": "hi"})
+
+
+@pytest.mark.parametrize(
+    "values_xml,expected_values,expected_types",
+    [
+        ("<saml:AttributeValue/>", [None], [None]),
+        ('<saml:AttributeValue xsi:type="xs:string"/>', [None], ["xs:string"]),
+        (
+            "<saml:AttributeValue>a</saml:AttributeValue><saml:AttributeValue/>",
+            ["a", None],
+            [None, None],
+        ),
+        ("", [], []),
+    ],
+)
+def test_attribute_empty_values(values_xml, expected_values, expected_types) -> None:
+    xml = (
+        f'<saml:Attribute xmlns:saml="{SAML_NS_ASSERTION}" '
+        f'xmlns:xsi="{XML_NAMESPACES["xsi"]}" Name="x">{values_xml}</saml:Attribute>'
+    )
+    attribute = SAMLAttribute.from_xml_value(parse_to_dict(xml)["saml:Attribute"])
+    assert attribute.name == "x"
+    assert attribute.values == expected_values
+    assert attribute.types == expected_types
 
 
 def test_parse_to_dict_ignores_namespace_declarations() -> None:

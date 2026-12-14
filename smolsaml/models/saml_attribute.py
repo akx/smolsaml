@@ -15,10 +15,12 @@ class SAMLAttribute:
 
     @classmethod
     def from_xml_value(cls, attr_dict: dict) -> SAMLAttribute:
+        # Parse empty `AttributeValue`s as "None", or a textless dict.
         value_tags = [
-            tagify_bare_text(v) for v in listify(attr_dict.pop("saml:AttributeValue"))
+            tagify_bare_text(v) if v is not None else {}
+            for v in listify(attr_dict.pop("saml:AttributeValue", []))
         ]
-        values = [v.pop("#text") for v in value_tags]
+        values = [v.pop("#text", None) for v in value_tags]
         types = [v.pop("@xsi:type", None) for v in value_tags]
         return cls(
             name=attr_dict.pop("@Name"),
