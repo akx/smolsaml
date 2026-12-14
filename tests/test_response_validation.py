@@ -3,8 +3,12 @@ import dataclasses
 import datetime
 
 import pytest
+from cryptography import x509
 
-from smolsaml.exceptions import SAMLResponseValidationFailed
+from smolsaml.exceptions import (
+    SAMLResponseValidationFailed,
+    SAMLSignatureVerificationFailed,
+)
 from smolsaml.login import process_saml_response
 from smolsaml.models.idp_configuration import IDPConfiguration
 from smolsaml.models.saml_response import SAMLResponse
@@ -75,6 +79,23 @@ def test_time_validity_clock_skew(
         saml_response=keycloak_saml_response,
         now=now,
     )
+
+
+def test_signing_certificate_validity_period(
+    example_sp_configuration: SPConfiguration,
+    keycloak_idp_configuration: IDPConfiguration,
+    keycloak_saml_response: str,
+):
+    (der,) = keycloak_idp_configuration.get_signing_certificates()
+    certificate = x509.load_der_x509_certificate(der)
+    # The response is long expired by then too, but we don't get that far.
+    with pytest.raises(SAMLSignatureVerificationFailed, match="has expired"):
+        process_saml_response(
+            idp_configuration=keycloak_idp_configuration,
+            sp_configuration=example_sp_configuration,
+            saml_response=keycloak_saml_response,
+            now=certificate.not_valid_after_utc + MINUTE,
+        )
 
 
 def test_timezone_aware_now(

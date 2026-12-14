@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 from collections.abc import Iterable
 from xml.etree import ElementTree
 
@@ -18,9 +19,13 @@ ASSERTION_TAG = f"{{{SAML_NS_ASSERTION}}}Assertion"
 def get_verified_saml_response(
     xml: bytes,
     trusted_signing_certificates: Iterable[bytes],
+    *,
+    now: datetime.datetime | None = None,
 ) -> SAMLResponse:
     """
     Verify the signature of a SAML response, and parse it using only signed data.
+
+    The signing certificate must be valid as of `now` (by default, the current time).
 
     Either
     * the whole Response (e.g. Keycloak, Okta), or
@@ -31,7 +36,7 @@ def get_verified_saml_response(
     but assertion data is read from the signed element only.
     """
     _check_document_structure(xml)
-    signed_element = verify_xml_signature(xml, trusted_signing_certificates)
+    signed_element = verify_xml_signature(xml, trusted_signing_certificates, now=now)
     signed_xml = etree.tostring(signed_element)
     if signed_element.tag == RESPONSE_TAG:
         return SAMLResponse.from_xml(signed_xml)

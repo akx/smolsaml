@@ -73,6 +73,8 @@ def process_saml_response(
 
     `now` can be passed to override the current time (e.g. for testing);
     a naive datetime is assumed to be in UTC.
+    It is used both for the validity period of the IdP's signing certificate
+    and for those of the response's assertion.
     """
     now = _to_naive_utc(now or datetime.datetime.now(datetime.UTC))
     xml = saml_unserialize(saml_response)
@@ -80,6 +82,7 @@ def process_saml_response(
         parsed_saml_response = get_verified_saml_response(
             xml,
             trusted_signing_certificates=idp_configuration.get_signing_certificates(),
+            now=now,
         )
     except Exception as e:
         raise SAMLSignatureVerificationFailed(
