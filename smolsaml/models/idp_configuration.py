@@ -72,7 +72,7 @@ class IDPConfiguration:
                     key_descriptor["ds:KeyInfo"]["ds:X509Data"]["ds:X509Certificate"]
                 )
 
-    def replace_signing_key_descriptors(self, certificate_datas: Iterable[str]):
+    def replace_signing_key_descriptors(self, certificate_datas: Iterable[str]) -> None:
         key_descriptors = [kd for kd in self.key_descriptors if kd["@use"] != "signing"]
         for certificate_data in certificate_datas:
             key_descriptors.append(
@@ -85,3 +85,4 @@ class IDPConfiguration:
                     },
                 }
             )
+        self.key_descriptors = key_descriptors
