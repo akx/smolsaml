@@ -57,6 +57,9 @@ def test_keycloak_login_response(
         now=get_issue_instant(keycloak_saml_response),
     )
     assert resp.assertion
+    assert resp.assertion.issuer == SAMLNameID(
+        "http://127.0.0.1:8080/auth/realms/master"
+    )
     assert resp.assertion.subject
     assert resp.assertion.subject.name_id == SAMLNameID(
         "G-580a44b3-c874-4cc5-b70e-d484cb49f9b5",
@@ -117,7 +120,11 @@ def test_keycloak_login_response_invalid(
             request_id="not-the-right-request-id",
             now=get_issue_instant(keycloak_saml_response),
         )
-    assert len(ei.value.errors) == 1
+    # The request ID is checked on both the response and the assertion.
+    assert [str(e).partition(" InResponseTo ")[0] for e in ei.value.errors] == [
+        "SAMLResponse",
+        "SubjectConfirmationData",
+    ]
     # Validation failures carry the (signature-verified) response...
     assert ei.value.saml_response.id == "ID_77b6b2d2-14b6-472a-9689-48e73bfe4936"
     # ... and are still catchable via the common base class.

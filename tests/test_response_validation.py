@@ -169,12 +169,23 @@ def _drop_conditions_expiry(assertion):
     del assertion.raw_conditions["@NotOnOrAfter"]
 
 
+def _only_expire_for_someone_else(assertion):
+    # The only expiry there is is on a subject confirmation that isn't for us.
+    del assertion.raw_conditions["@NotOnOrAfter"]
+    ours = assertion.subject.raw_subject_confirmation
+    for_someone_else = copy.deepcopy(ours)
+    for_someone_else["saml:SubjectConfirmationData"]["@Recipient"] = "https://other/"
+    del ours["saml:SubjectConfirmationData"]["@NotOnOrAfter"]
+    assertion.subject.raw_subject_confirmation = [ours, for_someone_else]
+
+
 @pytest.mark.parametrize(
     "mangler,expected_error",
     [
         (_drop_audience_restriction, "no AudienceRestriction"),
         (_drop_expiries, "no expiry"),
         (_drop_conditions_expiry, None),  # SubjectConfirmationData expiry suffices
+        (_only_expire_for_someone_else, "no expiry"),
     ],
 )
 def test_assertion_validation(

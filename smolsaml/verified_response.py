@@ -34,6 +34,10 @@ def get_verified_saml_response(
 
     In the latter case, the Response envelope is unsigned (as is allowed by the SAML spec),
     but assertion data is read from the signed element only.
+
+    This means that everything on the returned response other than `assertion`
+    (destination, issuer, InResponseTo, status, ...) is then untrusted data;
+    `smolsaml.response_validation` validates the assertion on its own for that reason.
     """
     _check_document_structure(xml)
     signed_element = verify_xml_signature(xml, trusted_signing_certificates, now=now)
