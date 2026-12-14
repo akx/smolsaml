@@ -8,11 +8,9 @@ from xml.etree.ElementTree import Element
 
 
 def to_saml_timestamp(dt: datetime.datetime) -> str:
-    utc_dt = datetime.datetime.utcfromtimestamp(dt.timestamp())
-    timestamp = utc_dt.isoformat(timespec="seconds")
-    if not timestamp.endswith("Z"):
-        timestamp += "Z"
-    return timestamp
+    if dt.tzinfo is not None:  # A naive datetime is assumed to be in UTC.
+        dt = dt.astimezone(datetime.UTC).replace(tzinfo=None)
+    return dt.isoformat(timespec="seconds") + "Z"
 
 
 def from_saml_timestamp(s: str) -> datetime.datetime:

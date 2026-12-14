@@ -123,7 +123,7 @@ def build_authn_request_xml(
 ) -> Element:
     if authn_request_configuration is None:
         authn_request_configuration = AuthnRequestConfiguration()
-    issued_at = datetime.datetime.utcnow()
+    issued_at = datetime.datetime.now(datetime.UTC)
 
     doc = NSElement(
         "samlp",
