@@ -5,7 +5,6 @@ import datetime
 import warnings
 from typing import Any
 
-from smolsaml.consts import SAML_NAMEID_FORMAT_ENTITY
 from smolsaml.models.saml_assertion import SAMLAssertion
 from smolsaml.models.saml_name_id import SAMLNameID
 from smolsaml.models.saml_status import SAMLStatus
@@ -71,11 +70,4 @@ class SAMLResponse:
         )
 
     def check_issuer(self, issuer: str) -> bool:
-        if (
-            isinstance(self.issuer, dict)
-            and self.issuer.get("@Format") == SAML_NAMEID_FORMAT_ENTITY
-        ):
-            issuer_str = self.issuer["#text"]
-        else:
-            issuer_str = self.issuer
-        return issuer_str == issuer
+        return self.issuer.value == issuer

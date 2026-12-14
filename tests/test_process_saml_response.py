@@ -10,6 +10,7 @@ from smolsaml.exceptions import (
 )
 from smolsaml.login import process_saml_response
 from smolsaml.models.idp_configuration import IDPConfiguration
+from smolsaml.models.saml_name_id import SAMLNameID
 from smolsaml.models.sp_configuration import SPConfiguration
 from tests.conftest import get_issue_instant, metadata_response_fixture_pairs
 
@@ -56,9 +57,10 @@ def test_keycloak_login_response(
         now=get_issue_instant(keycloak_saml_response),
     )
     assert resp.assertion
-    assert (
-        resp.assertion.subject
-        and resp.assertion.subject.name_id == "G-580a44b3-c874-4cc5-b70e-d484cb49f9b5"
+    assert resp.assertion.subject
+    assert resp.assertion.subject.name_id == SAMLNameID(
+        "G-580a44b3-c874-4cc5-b70e-d484cb49f9b5",
+        format="urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
     )
     assert len(resp.assertion.get_attribute_values()["Role"]) == 42 + 1
 

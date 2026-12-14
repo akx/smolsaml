@@ -1,6 +1,7 @@
 import pytest
 
 from smolsaml.consts import SAML_NS_ASSERTION, SAML_NS_PROTOCOL
+from smolsaml.models.saml_name_id import SAMLNameID
 from smolsaml.models.saml_response import SAMLResponse
 from smolsaml.models.saml_status import SAMLStatus
 from smolsaml.utils.xml import parse_to_dict
@@ -43,6 +44,12 @@ def test_status_equality() -> None:
     assert a != SAMLStatus(code="x", message="other")
     assert a == "x"  # legacy
     assert a != "y"
+
+
+def test_name_id_equality() -> None:
+    a = SAMLNameID(value="x", format="f")
+    assert a != "x"  # not a string; compare `.value`
+    assert {a: 1}[SAMLNameID(value="x", format="f")] == 1  # hashable
 
 
 def test_status_str() -> None:
